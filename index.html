@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Silverian</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  :root {
+    --bg:#d1d5db; --key:#fff; --shadow:rgba(0,0,0,0.35);
+    --dark:#adb5bd; --dark-t:#000;
+    --field:#fff; --bar:#aab0b8; --accent:#007aff;
+    --t:#000; --sub:#8a8a8e; --r:5px;
+  }
+  @media(prefers-color-scheme:dark){
+    :root{--bg:#1c1c1e;--key:#3a3a3c;--shadow:rgba(0,0,0,0.6);
+    --dark:#2c2c2e;--dark-t:#fff;--field:#2c2c2e;
+    --bar:#2c2c2e;--accent:#0a84ff;--t:#fff;--sub:#8e8e93;}
+  }
+
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    background: var(--bar);
+    font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+  }
+
+  .page {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    max-width: 430px;
+    margin: 0 auto;
+  }
+
+  /* ── Top bar: fixed, never grows ── */
+  .topbar {
+    flex-shrink: 0;
+    background: var(--bar);
+    padding: 10px 10px 8px;
+    border-bottom: 0.5px solid rgba(0,0,0,0.15);
+  }
+  .topbar-label {
+    font-size: 11px; color: var(--sub); text-align: center;
+    font-weight: 500; letter-spacing: 0.3px; margin-bottom: 6px;
+  }
+  .topbar-row { display: flex; gap: 8px; align-items: center; }
+
+  .out-area {
+    flex: 1;
+    background: var(--field);
+    border-radius: 10px;
+    padding: 0 12px;
+    font-size: 22px;
+    height: 44px;          /* fixed */
+    line-height: 44px;     /* vertically center */
+    color: var(--t);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    letter-spacing: 1px;
+    min-width: 0;
+  }
+  .out-area.empty { color: var(--sub); font-size: 15px; letter-spacing: 0; }
+
+  .btn-copy {
+    flex-shrink: 0;
+    background: var(--accent); border: none; border-radius: 8px;
+    padding: 0 14px; height: 44px; color: #fff;
+    font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit;
+  }
+  .btn-copy:active { opacity: .75; }
+  .btn-copy.ok { background: #34c759; }
+
+  /* ── Keyboard: fills remaining space, never scrolls ── */
+  .kb-wrap {
+    flex: 1;
+    flex-shrink: 0;
+    background: var(--bg);
+    padding: 8px 3px 4px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .mode-row { display: flex; gap: 4px; padding: 0 3px 7px; flex-shrink: 0; }
+  .mbt {
+    flex: 1; background: var(--dark); border: none; border-radius: var(--r);
+    height: 34px; font-size: 11px; font-weight: 600; color: var(--dark-t);
+    cursor: pointer; font-family: inherit; box-shadow: 0 1px 0 var(--shadow);
+  }
+  .mbt:active { opacity: .75; box-shadow: none; }
+  .mbt.active { background: var(--key); color: var(--t); }
+
+  /* Each keyboard panel fills remaining space */
+  .kb-panel { display: flex; flex-direction: column; gap: 8px; flex: 1; }
+  .hidden { display: none !important; }
+
+  .row { display: flex; gap: 6px; padding: 0 3px; flex-shrink: 0; }
+
+  .key {
+    flex: 1; background: var(--key); border: none; border-radius: var(--r);
+    height: 42px; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    cursor: pointer; box-shadow: 0 1px 0 var(--shadow);
+    gap: 1px; touch-action: manipulation;
+    -webkit-user-select: none; user-select: none;
+  }
+  .key:active { background: var(--dark); box-shadow: none; }
+  .kg { font-size: 18px; line-height: 1; color: var(--t); pointer-events: none; }
+  .kl { font-size: 9px; color: var(--sub); pointer-events: none; line-height: 1; }
+
+  .ku { background: var(--dark); color: var(--dark-t); }
+  .ku:active { background: var(--key); }
+  .kback  { width: 44px; flex: 0 0 44px; font-size: 16px; }
+  .kspace { flex: 1; font-size: 13px; font-weight: 500; color: var(--t); }
+  .kclear { flex: 0 0 60px; font-size: 10px; font-weight: 600; color: #ff3b30; letter-spacing: .2px; }
+
+  /* Special / Kaomoji scroll area */
+  .scroll-area { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .grid { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 3px 4px; }
+  .slabel {
+    width: 100%; font-size: 10px; font-weight: 600; color: var(--sub);
+    letter-spacing: .5px; padding: 4px 0 2px; text-transform: uppercase;
+  }
+  .ks {
+    flex: 1; min-width: calc(25% - 5px); height: 38px; font-size: 13px;
+    border-radius: var(--r); background: var(--key); border: none; cursor: pointer;
+    color: var(--t); box-shadow: 0 1px 0 var(--shadow); font-family: inherit;
+    touch-action: manipulation;
+  }
+  .ks:active { background: var(--dark); box-shadow: none; }
+
+  .kk {
+    flex: 0 0 calc(50% - 3px); height: 40px; font-size: 11.5px;
+    border-radius: var(--r); background: var(--key); border: none; cursor: pointer;
+    color: var(--t); box-shadow: 0 1px 0 var(--shadow); font-family: inherit;
+    touch-action: manipulation;
+  }
+  .kk:active { background: var(--dark); box-shadow: none; }
+
+  .bottom-row { flex-shrink: 0; padding-top: 8px; }
+  .safe { flex-shrink: 0; height: env(safe-area-inset-bottom, 6px); background: var(--bg); }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="topbar">
+    <div class="topbar-label">Silverian · Language of the Elves</div>
+    <div class="topbar-row">
+      <div class="out-area empty" id="out">Type something...</div>
+      <button class="btn-copy" id="btnCopy">Copy</button>
+    </div>
+  </div>
+
+  <div class="kb-wrap">
+    <div class="mode-row">
+      <button class="mbt active" id="mA" onclick="setMode('a')">ᯀᯃᯅ</button>
+      <button class="mbt" id="mS" onclick="setMode('s')">!@#</button>
+      <button class="mbt" id="mK" onclick="setMode('k')">(◕‿◕)</button>
+    </div>
+
+    <!-- Alpha panel -->
+    <div id="kbA" class="kb-panel">
+      <div class="row">
+        <button class="key" data-c="ᯀ"><span class="kg">ᯀ</span><span class="kl">a</span></button>
+        <button class="key" data-c="ᯃ"><span class="kg">ᯃ</span><span class="kl">b</span></button>
+        <button class="key" data-c="ᯅ"><span class="kg">ᯅ</span><span class="kl">c</span></button>
+        <button class="key" data-c="ᯉ"><span class="kg">ᯉ</span><span class="kl">d</span></button>
+        <button class="key" data-c="ᯋ"><span class="kg">ᯋ</span><span class="kl">e</span></button>
+        <button class="key" data-c="ᯎ"><span class="kg">ᯎ</span><span class="kl">ë</span></button>
+        <button class="key" data-c="ᯆ"><span class="kg">ᯆ</span><span class="kl">o</span></button>
+      </div>
+      <div class="row">
+        <button class="key" data-c="ᯒ"><span class="kg">ᯒ</span><span class="kl">r</span></button>
+        <button class="key" data-c="ᯍ"><span class="kg">ᯍ</span><span class="kl">n</span></button>
+        <button class="key" data-c="ᯖ"><span class="kg">ᯖ</span><span class="kl">m</span></button>
+        <button class="key" data-c="ᯛ"><span class="kg">ᯛ</span><span class="kl">j</span></button>
+        <button class="key" data-c="ᯝ"><span class="kg">ᯝ</span><span class="kl">v</span></button>
+        <button class="key" data-c="ᯞ"><span class="kg">ᯞ</span><span class="kl">l</span></button>
+        <button class="key" data-c="ᯙ"><span class="kg">ᯙ</span><span class="kl">p</span></button>
+      </div>
+      <div class="row">
+        <button class="key" data-c="ᨂ"><span class="kg">ᨂ</span><span class="kl">k</span></button>
+        <button class="key" data-c="ᨆ"><span class="kg">ᨆ</span><span class="kl">t</span></button>
+        <button class="key" data-c="ᨈ"><span class="kg">ᨈ</span><span class="kl">u</span></button>
+        <button class="key" data-c="ᨊ"><span class="kg">ᨊ</span><span class="kl">s</span></button>
+        <button class="key" data-c="ᨐ"><span class="kg">ᨐ</span><span class="kl">h</span></button>
+        <button class="key" data-c="ᯤ"><span class="kg">ᯤ</span><span class="kl">i</span></button>
+        <button class="key" data-c="ᯥ"><span class="kg">ᯥ</span><span class="kl">g</span></button>
+      </div>
+      <div class="row">
+        <button class="key ku kclear" id="c1">CLEAR</button>
+        <button class="key ku kspace" data-c=" ">space</button>
+        <button class="key ku kback" id="b1">⌫</button>
+      </div>
+    </div>
+
+    <!-- Special panel -->
+    <div id="kbS" class="kb-panel hidden">
+      <div class="scroll-area">
+        <div class="grid">
+          <div class="slabel">Punctuation</div>
+          <button class="ks" data-c=".">.</button>
+          <button class="ks" data-c=",">,</button>
+          <button class="ks" data-c="!">!</button>
+          <button class="ks" data-c="?">?</button>
+          <button class="ks" data-c="…">…</button>
+          <button class="ks" data-c="—">—</button>
+          <button class="ks" data-c="·">·</button>
+          <button class="ks" data-c="~">~</button>
+          <button class="ks" data-c="(">(</button>
+          <button class="ks" data-c=")">)</button>
+          <button class="ks" data-c="«">«</button>
+          <button class="ks" data-c="»">»</button>
+          <div class="slabel">Symbols</div>
+          <button class="ks" data-c="★">★</button>
+          <button class="ks" data-c="✦">✦</button>
+          <button class="ks" data-c="✧">✧</button>
+          <button class="ks" data-c="✶">✶</button>
+          <button class="ks" data-c="♦">♦</button>
+          <button class="ks" data-c="◆">◆</button>
+          <button class="ks" data-c="•">•</button>
+          <button class="ks" data-c="◇">◇</button>
+          <button class="ks" data-c="⚔">⚔</button>
+          <button class="ks" data-c="🌙">🌙</button>
+          <button class="ks" data-c="✨">✨</button>
+          <button class="ks" data-c="🌿">🌿</button>
+          <div class="slabel">Numbers</div>
+          <button class="ks" data-c="1">1</button>
+          <button class="ks" data-c="2">2</button>
+          <button class="ks" data-c="3">3</button>
+          <button class="ks" data-c="4">4</button>
+          <button class="ks" data-c="5">5</button>
+          <button class="ks" data-c="6">6</button>
+          <button class="ks" data-c="7">7</button>
+          <button class="ks" data-c="8">8</button>
+          <button class="ks" data-c="9">9</button>
+          <button class="ks" data-c="0">0</button>
+        </div>
+      </div>
+      <div class="row bottom-row">
+        <button class="key ku kclear" id="c2">CLEAR</button>
+        <button class="key ku kspace" data-c=" ">space</button>
+        <button class="key ku kback" id="b2">⌫</button>
+      </div>
+    </div>
+
+    <!-- Kaomoji panel -->
+    <div id="kbK" class="kb-panel hidden">
+      <div class="scroll-area">
+        <div class="grid">
+          <div class="slabel">😄 Happy</div>
+          <button class="kk" data-c="(´▽｀)ノ">(´▽｀)ノ</button>
+          <button class="kk" data-c="(◕‿◕)">(◕‿◕)</button>
+          <button class="kk" data-c="(ﾉ◕ヮ◕)ﾉ">(ﾉ◕ヮ◕)ﾉ</button>
+          <button class="kk" data-c="٩(◕‿◕)۶">٩(◕‿◕)۶</button>
+          <button class="kk" data-c="(づ｡◕‿◕｡)づ">(づ｡◕‿◕｡)づ</button>
+          <button class="kk" data-c="(✿◠‿◠)">(✿◠‿◠)</button>
+          <button class="kk" data-c="(≧◡≦)">(≧◡≦)</button>
+          <button class="kk" data-c="ヽ(^o^)ノ">ヽ(^o^)ノ</button>
+          <button class="kk" data-c="(ﾉ´з｀)ノ♪">(ﾉ´з｀)ノ♪</button>
+          <button class="kk" data-c="( ˘³˘)♥">( ˘³˘)♥</button>
+          <div class="slabel">😔 Sad</div>
+          <button class="kk" data-c="(；￣Д￣)">(；￣Д￣)</button>
+          <button class="kk" data-c="(ó﹏ò。)">(ó﹏ò。)</button>
+          <button class="kk" data-c="(T_T)">(T_T)</button>
+          <button class="kk" data-c="(╥﹏╥)">(╥﹏╥)</button>
+          <button class="kk" data-c="（；へ：）">（；へ：）</button>
+          <button class="kk" data-c="(っ˘╭╮˘)っ">(っ˘╭╮˘)っ</button>
+          <button class="kk" data-c="ε(´סּ︵סּ`)з">ε(´סּ︵סּ`)з</button>
+          <button class="kk" data-c="(｡•́︿•̀｡)">(｡•́︿•̀｡)</button>
+          <button class="kk" data-c="(-_-)zzz">(-_-)zzz</button>
+          <button class="kk" data-c="(っ‸–ς)">(っ‸–ς)</button>
+        </div>
+      </div>
+      <div class="row bottom-row">
+        <button class="key ku kclear" id="c3">CLEAR</button>
+        <button class="key ku kspace" data-c=" ">space</button>
+        <button class="key ku kback" id="b3">⌫</button>
+      </div>
+    </div>
+
+  </div>
+  <div class="safe"></div>
+</div>
+
+<script>
+let text = '';
+const out = document.getElementById('out');
+const btnCopy = document.getElementById('btnCopy');
+
+function render() {
+  if (!text) { out.textContent = 'Type something...'; out.className = 'out-area empty'; }
+  else { out.textContent = text; out.className = 'out-area'; }
+}
+function addChar(c) { text += c; render(); }
+function back() { if (!text.length) return; const a = [...text]; a.pop(); text = a.join(''); render(); }
+function clear() { text = ''; render(); }
+
+document.addEventListener('pointerdown', function(e) {
+  const b = e.target.closest('[data-c]');
+  if (b) { e.preventDefault(); addChar(b.dataset.c); }
+});
+
+['b1','b2','b3'].forEach(id => {
+  const el = document.getElementById(id);
+  if (!el) return;
+  let iv;
+  el.addEventListener('pointerdown', e => { e.preventDefault(); back(); iv = setTimeout(() => { iv = setInterval(back, 80); }, 500); });
+  el.addEventListener('pointerup', () => clearInterval(iv));
+  el.addEventListener('pointerleave', () => clearInterval(iv));
+});
+
+['c1','c2','c3'].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener('pointerdown', e => { e.preventDefault(); clear(); });
+});
+
+btnCopy.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (!text) return;
+  navigator.clipboard.writeText(text).then(() => {
+    btnCopy.textContent = '✓'; btnCopy.classList.add('ok');
+    setTimeout(() => { btnCopy.textContent = 'Copy'; btnCopy.classList.remove('ok'); }, 1200);
+  });
+});
+
+function setMode(m) {
+  ['a','s','k'].forEach(x => {
+    document.getElementById('kb' + x.toUpperCase()).classList.toggle('hidden', x !== m);
+    document.getElementById('m' + x.toUpperCase()).classList.toggle('active', x === m);
+  });
+}
+
+render();
+</script>
+</body>
+</html>
